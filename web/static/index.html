@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Resume Screener</title>
+  <meta name="description" content="Compare resumes with a job description and get a ranked shortlist.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230d6654'/><path d='M8 10h16M8 16h11M8 22h6' stroke='white' stroke-width='3' stroke-linecap='round'/></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="7" fill="var(--accent)"/><path d="M8 10h16M8 16h11M8 22h6" stroke="var(--on-accent)" stroke-width="3" stroke-linecap="round"/></svg>
+    <h1>Resume Screener</h1>
+  </header>
+
+  <main>
+    <form id="form" class="setup" novalidate>
+      <section>
+        <div class="label-row">
+          <label for="jd">Job description</label>
+          <button type="button" class="link" id="sample">Use a sample</button>
+        </div>
+        <textarea id="jd" maxlength="10000" placeholder="Paste the full job post, including required skills and experience" aria-describedby="form-error"></textarea>
+      </section>
+
+      <section>
+        <div class="label-row">
+          <span class="label" id="files-label">Resumes</span>
+          <button type="button" class="link" id="clear" hidden>Remove all</button>
+        </div>
+        <div class="drop" id="drop">
+          <input type="file" id="files" class="visually-hidden" accept=".pdf,.docx" multiple aria-labelledby="files-label" aria-describedby="files-hint">
+          <label for="files"><strong>Choose files</strong> or drop them here</label>
+          <p id="files-hint">PDF or DOCX, up to 5 MB each</p>
+        </div>
+        <ul id="file-list" class="file-list"></ul>
+      </section>
+
+      <p id="form-error" class="form-error" role="alert"></p>
+
+      <div class="actions">
+        <button type="submit" class="primary" id="run">Screen resumes</button>
+        <button type="button" class="secondary" id="stop" hidden>Stop</button>
+      </div>
+      <p class="fine">Resume text is sent to Groq for analysis. This app doesn't save it.</p>
+    </form>
+
+    <section class="results" aria-labelledby="results-title">
+      <div class="results-head">
+        <h2 id="results-title">Shortlist</h2>
+        <button type="button" class="secondary" id="export" hidden>Download CSV</button>
+      </div>
+      <p id="status" class="status" role="status"></p>
+      <div id="job" class="job" hidden></div>
+      <ol id="ranking" class="ranking"></ol>
+      <div id="empty" class="empty">
+        <p class="empty-title">Your ranked candidates will appear here</p>
+        <p>Add a job description and at least one resume. Each resume is scored from 0 to 100, with the skills it matches and the ones it lacks.</p>
+      </div>
+      <p id="caution" class="fine" hidden>AI checks each requirement and can make mistakes. Read the resume before you decide on anyone.</p>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
