@@ -319,23 +319,19 @@ def read_resume(file_path):
 
 def main():
     job = analyze_job(job_description)
-    # lets do it now
     resume_folder = Path("resumes")
     all_results=[]
     for file_path in resume_folder.iterdir():
-        #C:\Users\Pratyush\padho_with_pratyush\week1\day5\resumes\abhay resume new - Abhay Singh.pdf
         if file_path.suffix.lower() not in [".pdf", ".docx"]:
             continue
         print("\nProcessing:", file_path.name)
         resume_text = read_resume(file_path)
-        parsed_resume=parse_resume(resume_text) # llm call1
-        time.sleep(5)
-        result = final_score(job, parsed_resume) #llm caLL2
-        #score and details
-        #acount chtgpt
-        # request bhejna shhur krega millions
-        #chattgot server jam ho jayega
-        time.sleep(5)
+        # Extract structured data from the resume
+        parsed_resume=parse_resume(resume_text)
+        time.sleep(5)  # stay within the API rate limit
+        # Score the resume against the job requirements
+        result = final_score(job, parsed_resume)
+        time.sleep(5)  # stay within the API rate limit
         print("Score:", result.score)
         for line in result.breakdown:
             print(" ", line)
