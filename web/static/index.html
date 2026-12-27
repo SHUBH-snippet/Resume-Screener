@@ -32,9 +32,15 @@
         <div class="drop" id="drop">
           <input type="file" id="files" class="visually-hidden" accept=".pdf,.docx" multiple aria-labelledby="files-label" aria-describedby="files-hint">
           <label for="files"><strong>Choose files</strong> or drop them here</label>
-          <p id="files-hint">PDF or DOCX, up to 5 MB each</p>
+          <p id="files-hint">PDF or DOCX, up to 4 MB each</p>
         </div>
         <ul id="file-list" class="file-list"></ul>
+      </section>
+
+      <section id="access" hidden>
+        <div class="label-row"><label for="code">Access code</label></div>
+        <input type="password" id="code" autocomplete="current-password" aria-describedby="code-hint form-error">
+        <p class="fine" id="code-hint">The site's owner can give you this.</p>
       </section>
 
       <p id="form-error" class="form-error" role="alert"></p>

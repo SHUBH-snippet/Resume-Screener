@@ -4,16 +4,19 @@ Run from the project folder:  uv run web/server.py
 """
 
 import math
+import os
+import secrets
 import sys
 import tempfile
 import threading
 import webbrowser
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import unquote
 
 import groq
 import uvicorn
-from fastapi import FastAPI, File, Form, Request, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, Request, UploadFile
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ValidationError
@@ -22,18 +25,35 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import resume_parser
 
 HOST, PORT = "127.0.0.1", 8000
-MAX_FILE_BYTES = 5 * 1024 * 1024
+MAX_FILE_BYTES = 4 * 1024 * 1024  # Vercel rejects requests over 4.5 MB
 MAX_JOB_CHARS = 10_000
 MAX_RESUME_CHARS = 14_000  # keeps one request inside Groq's 8,000 tokens/minute limit
 
 # The page shows a countdown and retries on rate limits, so the client shouldn't wait silently.
 resume_parser.client = resume_parser.client.with_options(max_retries=0, timeout=60)
 
-app = FastAPI(title="Resume Screener")
+# Visitors must enter this code before they can use your Groq quota. Optional on your own computer.
+ACCESS_CODE = os.getenv("ACCESS_CODE", "").strip()
+ON_VERCEL = bool(os.getenv("VERCEL"))
+
+app = FastAPI(title="Resume Screener", docs_url=None, redoc_url=None, openapi_url=None)
 
 
 class ScreeningError(Exception):
     """A problem the person using the site can understand and act on."""
+
+
+class AccessError(Exception):
+    """The visitor hasn't given the right access code."""
+
+
+def check_access(x_access_code: str = Header(default="")):
+    if not ACCESS_CODE:
+        if ON_VERCEL:  # never run open to the whole internet by accident
+            raise AccessError("This site isn't set up yet. Its owner needs to add ACCESS_CODE in Vercel.")
+        return
+    if not secrets.compare_digest(unquote(x_access_code).strip().encode(), ACCESS_CODE.encode()):
+        raise AccessError("That access code isn't right. Ask the site's owner for it.")
 
 
 class JobRequest(BaseModel):
@@ -73,7 +93,12 @@ def read_upload(filename: str, data: bytes) -> str:
     return text
 
 
-@app.post("/api/job")
+@app.get("/api/config")
+def config():
+    return {"access_code_required": bool(ACCESS_CODE) or ON_VERCEL}
+
+
+@app.post("/api/job", dependencies=[Depends(check_access)])
 def job(body: JobRequest):
     description = body.description.strip()
     if len(description) < 40:
@@ -86,7 +111,7 @@ def job(body: JobRequest):
     return parsed
 
 
-@app.post("/api/resume")
+@app.post("/api/resume", dependencies=[Depends(check_access)])
 def resume(file: UploadFile = File(), job: str = Form()):
     try:
         parsed_job = resume_parser.JobD.model_validate_json(job)
@@ -94,11 +119,16 @@ def resume(file: UploadFile = File(), job: str = Form()):
         raise ScreeningError("The job details are invalid. Refresh the page and try again.") from error
     data = file.file.read(MAX_FILE_BYTES + 1)
     if len(data) > MAX_FILE_BYTES:
-        raise ScreeningError("This file is larger than 5 MB.")
+        raise ScreeningError("This file is larger than 4 MB.")
     text = read_upload(file.filename or "", data)
     candidate = ask(parse_resume, text[:MAX_RESUME_CHARS])
     match = ask(resume_parser.final_score, parsed_job, candidate)
     return {"candidate": candidate, "match": match, "truncated": len(text) > MAX_RESUME_CHARS}
+
+
+@app.exception_handler(AccessError)
+def on_access_error(_: Request, error: AccessError):
+    return JSONResponse({"error": str(error)}, status_code=401)
 
 
 @app.exception_handler(ScreeningError)

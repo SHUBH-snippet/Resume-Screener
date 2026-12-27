@@ -15,5 +15,8 @@ dependencies = [
     "uvicorn>=0.58.0",
 ]
 
+[tool.vercel]
+entrypoint = "web.server:app"
+
 [tool.uv]
 package = false

@@ -80,8 +80,9 @@ main {
 .label-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.5rem; }
 .label-row label, .label { font-weight: 600; }
 
-textarea {
-  display: block; width: 100%; height: 15rem; resize: vertical;
+textarea { height: 15rem; resize: vertical; }
+textarea, input[type="password"] {
+  display: block; width: 100%;
   padding: 0.75rem 0.875rem;
   border: 1px solid var(--field-line); border-radius: 6px;
   background: var(--surface); color: inherit; font: inherit; font-size: 0.9375rem;

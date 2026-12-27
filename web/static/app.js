@@ -1,6 +1,6 @@
 "use strict";
 
-const MAX_BYTES = 5 * 1024 * 1024;
+const MAX_BYTES = 4 * 1024 * 1024;
 const MAX_WAITS = 6; // rate-limit pauses allowed per request before giving up
 
 const SAMPLE = `Software Development Engineer I
@@ -63,13 +63,20 @@ async function post(url, options, signal, onWait) {
   for (let attempt = 0; ; attempt++) {
     let response;
     try {
-      response = await fetch(url, { method: "POST", signal, ...options });
+      const headers = { ...options.headers, "X-Access-Code": encodeURIComponent($("code").value.trim()) };
+      response = await fetch(url, { method: "POST", signal, ...options, headers });
     } catch (error) {
       if (error.name === "AbortError") throw error;
       throw new Error("Can't reach the app's server. Check that it is still running.");
     }
     const body = await response.json().catch(() => ({}));
     if (response.ok) return body;
+    if (response.status === 401) {
+      const denied = new Error(body.error || "Enter the access code to continue.");
+      denied.name = "AccessError";
+      throw denied;
+    }
+    if (response.status === 413) throw new Error("This file is too large to upload.");
     if (response.status !== 429 || attempt >= MAX_WAITS || body.retry_after > 120) {
       throw new Error(
         response.status === 429
@@ -91,7 +98,7 @@ function addFiles(files) {
   const problems = [];
   for (const file of files) {
     if (!/\.(pdf|docx)$/i.test(file.name)) problems.push(`${file.name} isn't a PDF or DOCX.`);
-    else if (file.size > MAX_BYTES) problems.push(`${file.name} is larger than 5 MB.`);
+    else if (file.size > MAX_BYTES) problems.push(`${file.name} is larger than 4 MB.`);
     else if (!state.items.some((item) => item.file.name === file.name && item.file.size === file.size)) {
       state.items.push({ id: nextId++, file, status: "ready", note: "Ready", result: null });
     }
@@ -119,6 +126,11 @@ async function run() {
   if (!state.items.length) {
     error.textContent = "Add at least one resume.";
     return $("files").focus();
+  }
+
+  if (!$("access").hidden && !$("code").value.trim()) {
+    error.textContent = "Enter the access code.";
+    return $("code").focus();
   }
 
   const jobChanged = text !== state.jobText;
@@ -166,7 +178,7 @@ async function run() {
         );
         Object.assign(item, { status: "done", note: `Scored ${item.result.match.score}` });
       } catch (failure) {
-        if (failure.name === "AbortError") throw failure;
+        if (failure.name === "AbortError" || failure.name === "AccessError") throw failure;
         Object.assign(item, { status: "error", note: failure.message });
       }
       render();
@@ -176,12 +188,13 @@ async function run() {
       `${plural(ranked().length, "candidate")} ranked.` + (failed ? ` ${plural(failed, "file")} couldn't be scored.` : ""),
     );
   } catch (failure) {
+    if (current && !current.result) Object.assign(current, { status: "ready", note: "Ready" });
     if (failure.name === "AbortError") {
-      if (current && !current.result) Object.assign(current, { status: "ready", note: "Ready" });
       setStatus("Stopped. Select “Screen resumes” to continue.");
     } else {
       setStatus("");
       error.textContent = failure.message;
+      if (failure.name === "AccessError") $("access").hidden = false;
     }
   } finally {
     state.running = null;
@@ -202,6 +215,7 @@ function render() {
   $("jd").readOnly = busy;
   $("sample").disabled = busy;
   $("files").disabled = busy;
+  $("code").readOnly = busy;
   $("run").disabled = busy;
   $("run").textContent = busy ? "Screening…" : "Screen resumes";
   $("stop").hidden = !busy;
@@ -355,5 +369,10 @@ $("drop").addEventListener("drop", (event) => {
   $("drop").classList.remove("over");
   if (!state.running) addFiles([...event.dataTransfer.files]);
 });
+
+fetch("/api/config")
+  .then((response) => response.json())
+  .then((config) => ($("access").hidden = !config.access_code_required))
+  .catch(() => {}); // if this fails, the field still appears when the server asks for a code
 
 render();
